@@ -6,8 +6,10 @@ import { useEffect, useMemo, useState } from "react";
 /* Constants — one man, one city, twelve constellations                */
 /* ------------------------------------------------------------------ */
 
-const LAT = 30.2672; // Austin, TX
-const LON = -97.7431;
+// Brentwood neighborhood, North-Central Austin (78757) — his actual sky,
+// deliberately kept at neighborhood precision.
+const LAT = 30.3376;
+const LON = -97.7397;
 const TZ = "America/Chicago";
 
 const OPEN_METEO =
@@ -145,6 +147,19 @@ function moonPhase(d: Date) {
   return { age, illum, name };
 }
 
+/** Days until the subject's next solar return (Jan 21), in his timezone. */
+function solarReturn(d: Date) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: TZ, year: "numeric", month: "numeric", day: "numeric",
+  }).formatToParts(d);
+  const get = (t: string) => parseInt(parts.find((p) => p.type === t)?.value ?? "1", 10);
+  const y = get("year"), m = get("month"), day = get("day");
+  const isToday = m === 1 && day === 21;
+  const targetYear = m > 1 || (m === 1 && day > 21) ? y + 1 : y;
+  const days = Math.ceil((Date.UTC(targetYear, 0, 21) - Date.UTC(y, m - 1, day)) / 86400000);
+  return { isToday, days };
+}
+
 function compass(degrees: number) {
   const dirs = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
   return dirs[Math.round(degrees / 22.5) % 16];
@@ -168,11 +183,13 @@ function horoscope(doy: number, year: number, weatherCode: number) {
   const rand = mulberry32(year * 1000 + doy * 7 + weatherCode);
   const pick = (arr: string[]) => arr[Math.floor(rand() * arr.length)];
   const openers = [
-    "The stars over Austin have aligned into what analysts are calling a buy signal.",
+    "The stars over Brentwood have aligned into what analysts are calling a buy signal.",
     "Mercury is in retrograde, but Brandon has never once been in retrograde.",
     "Today the cosmos files unanimously in favor of the subject.",
     "A rare planetary configuration suggests double-digit growth in all personal KPIs.",
     "The universe opened today’s standup by mentioning Brandon by name.",
+    "Classic Aquarius energy today: inventing the category everyone else will pivot to next year.",
+    "Uranus, ruler of Aquarius, reports the subject remains two innovation cycles ahead of consensus.",
   ];
   const middles = [
     "Expect a strong serve, both in tennis and in Q3 strategy.",
@@ -341,6 +358,7 @@ export function BrandonTracker() {
   }, []);
 
   const clock = now ? chicagoClock(now) : null;
+  const ret = now ? solarReturn(now) : null;
   const sun = now ? solarPosition(now) : null;
   const lst = now ? siderealHours(now) : null;
   const moon = now ? moonPhase(now) : null;
@@ -451,13 +469,18 @@ export function BrandonTracker() {
           </h1>
           <p className="mt-4 max-w-xl text-[13px] leading-relaxed text-white/85">
             Round-the-clock atmospheric, heliospheric, and astrological monitoring
-            of one (1) specific man. Coordinates fixed on his home sky:
-            30.2672°N, 97.7431°W — Austin, Texas.
+            of one (1) specific man. Instruments fixed on his actual neighborhood
+            sky: Brentwood, North-Central Austin, Texas (78757).
           </p>
           <p className="mb-6 mt-3 text-[12px] text-white/70">
             <span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-400" style={{ animation: "bj-blink 1.6s infinite" }} />
             {clock ? clock.label : "ACQUIRING LOCAL TIME…"} · TARGET STATUS: BELOVED
           </p>
+          {ret?.isToday && (
+            <p className="mb-6 -mt-3 text-[12px] tracking-[0.2em] text-amber-300">
+              ⚠ SOLAR RETURN IN PROGRESS — ALL READINGS TEMPORARILY SUPERSEDED BY CAKE. HAPPY BIRTHDAY, SUBJECT.
+            </p>
+          )}
         </div>
 
         {/* pixel skyline */}
@@ -628,13 +651,19 @@ export function BrandonTracker() {
           {scope ? (
             <>
               <p className="text-[10px] uppercase tracking-[0.2em] text-[#6f6a9e]">
-                Sign: cusp of Whiskey &amp; Non-Alc · House: his actual house (monitored above)
+                Sign: AQUARIUS (Jan 21 — one day clear of the Capricorn cusp, a boundary he respects
+                but does not fear) · Rising: Whiskey · Moon: Non-Alc
               </p>
               <p className="mt-3 text-[14px] leading-relaxed text-[#dcd9ff]">{scope.reading}</p>
-              <div className="mt-4 grid grid-cols-3 gap-3">
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <Stat k="Lucky multiple" v={scope.lucky.number} />
                 <Stat k="Lucky beverage" v={scope.lucky.beverage} />
                 <Stat k="Power move" v={scope.lucky.move} />
+                <Stat
+                  k="Solar return"
+                  v={ret ? (ret.isToday ? "TODAY 🎂" : `T-minus ${ret.days}d`) : "—"}
+                  sub="Jan 21 · mark it"
+                />
               </div>
               <HireLine>
                 Reading regenerates daily from real sky conditions. It has never once been bearish on Brandon.
